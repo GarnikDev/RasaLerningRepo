@@ -1,0 +1,549 @@
+---
+title: "PEC6 Probabilidad y Estadística - Otoño 2026"
+author: "Garnik Mikayelyan"
+date: ''
+output:
+  pdf_document: default
+  word_document: default
+  html_document:
+    df_print: paged
+fontsize: 12pt
+urlcolor: blue
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+# Enunciado de la PEC6
+
+Una empresa emergente ha lanzado una nueva aplicación móvil de mensajería y, gracias al efecto de difusión entre usuarios (cada nuevo usuario invita a sus contactos), el número de descargas diarias parece crecer muy rápidamente. Al mismo tiempo, el departamento de atención al usuario ha observado que el número de peticiones de soporte técnico también aumenta con el tiempo. Los analistas de la empresa han registrado, para cada día, el número de descargas de la aplicación, el número de peticiones de soporte recibidas y la plataforma desde la que se ha realizado la mayoría de las descargas de ese día. Una muestra de esta información se encuentra en el fichero “Data_App_PE.xlsx”, en el que encontramos cuatro columnas:
+
+* El tiempo, $t$, en días, desde el lanzamiento de la aplicación
+* El número de descargas, $D1$, de la aplicación el día $t$
+* El número de peticiones de soporte técnico, $P$, recibidas el día $t$
+* La plataforma mayoritaria de descarga de ese día: Android, iOS o HarmonyOS
+
+ Podéis importar los datos con estas instrucciones:
+
+
+```{r}
+library(readxl)
+Data_PAC6 <- read_excel("Data_App_PE.xlsx")
+```
+
+Os puede ser útil consultar el siguiente material:
+
+1. Módulos de Regresión lineal simple, Múltiple y ANOVA.
+3. Actividades Resueltas del Reto 5: Regresión lineal simple, Múltiple y ANOVA.
+
+
+# NOMBRE: Garnik Mikayelyan
+
+# PEC6
+
+Una vez importados los datos, con la misma base de datos y suponiendo que los datos corresponden a una muestra, responded las siguientes cuestiones, indicando **tanto las instrucciones de R como los resultados numéricos obtenidos y los correspondientes comentarios**.
+
+> Ya tengo los datos cargados en *Data_PAC6* con *read_excel()*. Antes de empezar los inspecciono: con *head()* veo los primeros registros, con *str()* el número de observaciones y el tipo de cada variable, con *sum(is.na())* cuento los valores perdidos y con *table()* cuento los días de cada plataforma.
+
+```{r inspeccion}
+# primeros registros de la tabla
+head(Data_PAC6)
+
+# número de observaciones y tipo de cada variable
+str(Data_PAC6)
+
+# compruebo que no hay valores perdidos
+sum(is.na(Data_PAC6))
+
+# número de días de cada plataforma mayoritaria
+table(Data_PAC6$Plataforma)
+```
+
+> Veo que tengo 70 observaciones, una por día (de $t = 1$ a $t = 70$), y ningún valor perdido. Las variables $t$, $D1$ y $P$ son numéricas y la plataforma es texto. Android es la plataforma mayoritaria en 30 días, iOS en 21 y HarmonyOS en 19.
+
+\newpage
+
+
+# Pregunta 1 (20%)
+
+a) (5%) De las variables $t$ y $D1$, ¿por qué $t$ es la única que puede ser considerada exógena? Justificad vuestra respuesta basándoos en los apuntes de la asignatura, indicando la sesión y la página correspondientes.
+
+> En un modelo de regresión explico una variable $Y$ (**explicada**, dependiente o **endógena**) a partir de otra variable $X$ (**explicativa**, independiente o **exógena**). He encontrado estas definiciones en *Regresión lineal simple*, **Sesión 1**, apartado 2 "Relaciones entre dos variables", **pág. 5**.
+>
+> En nuestro caso considero que $t$ es la única que puede ser exógena porque el tiempo avanza por sí solo: su valor no depende de las descargas ni de ningún otro factor del problema. En cambio, $D1$ sí depende de $t$: cuantos más días pasan desde el lanzamiento, más usuarios hay para invitar a sus contactos y más descargas se producen. Al revés no tiene sentido, tener más descargas no hace que pasen más días. Por eso tomo $t$ como variable explicativa y $D1$ como variable explicada.
+>
+> En la misma página se avisa de que no siempre es fácil decidir cuál es la explicativa, y en su ejemplo (ingresos y gastos en ocio) se podrían escoger a la inversa. Aquí no tengo esa duda, porque una de las dos variables es el tiempo.
+
+b) (5%) Haced el diagrama de dispersión de la variable $D1$ (en color azul) en función de $t$. Añadid títulos adecuados a los ejes y una leyenda explicativa.
+
+> Utilizo la función *plot()*, que dibuja un punto por cada par de valores. Los atributos que uso son:
+>
+> - los dos primeros, los valores del eje horizontal ($t$, la variable exógena) y los del vertical ($D1$);
+> - *col*, el color de los puntos, y *pch*, su forma (19 es un círculo relleno);
+> - *main*, el título del gráfico, y *xlab* e *ylab*, los títulos de los ejes.
+>
+> Después añado la leyenda con *legend()*. Le indico la posición (*"topleft"*, arriba a la izquierda, donde no tapa ningún punto), el texto con *legend*, y el mismo *col* y *pch* que en el gráfico.
+
+```{r 1b}
+# guardo las variables para no repetir el nombre de la tabla
+t = Data_PAC6$t
+D1 = Data_PAC6$D1
+
+# diagrama de dispersión de D1 en función de t
+plot(t, D1, col = "blue", pch = 19,
+     main = "Descargas diarias en función del tiempo",
+     xlab = "t (días desde el lanzamiento)",
+     ylab = "D1 (número de descargas)")
+legend("topleft", legend = "D1: descargas diarias", col = "blue", pch = 19)
+```
+
+> En el gráfico veo tres cosas. Primero, la relación es **creciente**: cuantos más días pasan, más descargas hay. Segundo, **no es lineal**: durante los primeros 30 días los puntos casi no se separan del eje horizontal (no se llega a 100 descargas diarias), hacia el día 40 se superan las 200 y a partir de ahí la nube se curva hacia arriba, hasta las 1940 descargas del día 70. Es decir, el aumento diario es cada vez mayor. Tercero, los puntos están muy juntos al principio y **más dispersos al final**, donde hay días con bastantes menos descargas que el anterior.
+>
+> Esta forma me hace pensar en una curva exponencial, algo lógico si cada usuario nuevo invita a otros.
+
+c) (10%) Si la variable $D1$ no presenta un comportamiento lineal, aplicad la transformación adecuada y llamad $D2$ a esta nueva variable. Representad la nube de puntos de esta nueva variable, ahora en color verde, en un nuevo gráfico.
+
+> Como $D1$ parece crecer de forma exponencial, linealizo el problema con **logaritmos**, tal y como se explica en *Regresión lineal simple*, Sesión 1, apartado 8 "Modelos de regresión no lineales", págs. 13 y 14. Si $y = k\,a^x$, tomando logaritmos obtengo
+> $$\ln y = \ln k + x \ln a$$
+> que es una recta en función de $x$. Por tanto, defino la nueva variable como $D2 = \ln(D1)$.
+
+> El logaritmo solo existe para valores positivos, así que primero compruebo con *min()* que el valor más pequeño de $D1$ es mayor que 0. Después aplico *log()*, que en R es el logaritmo neperiano si no se indica otra base, a todos los valores de $D1$. El gráfico lo hago con los mismos atributos que el anterior, cambiando el color a verde (*"green3"*, un verde algo más oscuro que se ve mejor).
+
+```{r 1c}
+# compruebo que todos los valores son positivos
+min(D1)
+
+# transformación logarítmica (logaritmo neperiano)
+D2 = log(D1)
+
+# diagrama de dispersión de D2 en función de t
+plot(t, D2, col = "green3", pch = 19,
+     main = "Logaritmo de las descargas en función del tiempo",
+     xlab = "t (días desde el lanzamiento)",
+     ylab = "D2 = ln(D1)")
+legend("topleft", legend = "D2 = ln(D1)", col = "green3", pch = 19)
+```
+
+> El mínimo de $D1$ es 10, por lo que puedo calcular el logaritmo de todos los valores.
+>
+> En el gráfico la curva ha desaparecido: los puntos se alinean alrededor de una **recta creciente**, desde un valor de 2.3 el primer día hasta 7.57 el día 70. La subida es más o menos constante durante todo el periodo, y la dispersión de los puntos ya no se dispara al final como pasaba con $D1$.
+>
+> Según los apuntes (pág. 13), si la nube de puntos $(x_i, \ln y_i)$ presenta una estructura lineal, podemos pensar que entre las variables originales hay una **relación exponencial**. Es justo lo que veo aquí, así que doy por buena la transformación.
+
+\newpage
+
+
+# Pregunta 2 (20%)
+
+a) (10%) Calculad con R las rectas de regresión correspondientes a los gráficos anteriores de las dos variables ($D1$ y $D2$) en función de $t$ y mostrad los resultados. Mostrad en dos gráficos diferentes el diagrama de dispersión con la correspondiente recta de regresión en función del tiempo, para las variables $D1$ y $D2$.
+
+> Para calcular las rectas utilizo estas funciones (*lm()* y *summary()* las he visto en *Regresión lineal simple. Selección de actividades resueltas*, Actividad 1, págs. 6 y 7):
+>
+> - *lm()* estima un modelo lineal por mínimos cuadrados. Su atributo es una fórmula: a la izquierda de *~* pongo la variable explicada y a la derecha la explicativa, de manera que *D1 ~ t* significa "D1 en función de t".
+> - *summary()*, aplicada al modelo, muestra los residuos, los coeficientes con su p-valor y el $R^2$.
+> - *coef()*, aplicada al modelo, devuelve solo los coeficientes. Con *[["(Intercept)"]]* extraigo la ordenada en el origen y con *[["t"]]* la pendiente.
+>
+> También compruebo la recta de $D1$ con las fórmulas de *Regresión lineal simple*, Sesión 1, apartado 4.1, págs. 9 y 10:
+> $$b = \frac{s_{xy}}{s_x^2} \qquad a = \bar{y} - b\,\bar{x}$$
+> Para ello uso *cov()*, que calcula la covarianza muestral $s_{xy}$ de los dos vectores que recibe, *var()*, que calcula la varianza muestral $s_x^2$ de un vector, y *mean()* para las medias.
+
+```{r 2a_modelos}
+# recta de regresión de D1 en función de t
+modelo_D1 = lm(D1 ~ t)
+summary(modelo_D1)
+
+# recta de regresión de D2 en función de t
+modelo_D2 = lm(D2 ~ t)
+summary(modelo_D2)
+
+# guardo los coeficientes de las dos rectas
+a1 = coef(modelo_D1)[["(Intercept)"]]
+b1 = coef(modelo_D1)[["t"]]
+a2 = coef(modelo_D2)[["(Intercept)"]]
+b2 = coef(modelo_D2)[["t"]]
+
+# compruebo la recta de D1 con las fórmulas
+b1_manual = cov(t, D1) / var(t)
+a1_manual = mean(D1) - b1_manual * mean(t)
+c(a1_manual, b1_manual)
+```
+
+> Obtengo estas dos rectas de regresión:
+> $$\widehat{D1} = -329.519 + 19.841\,t$$
+> $$\widehat{D2} = 2.3117 + 0.0751\,t$$
+>
+> Con las fórmulas me salen los mismos coeficientes para $D1$ (-329.519 y 19.841) que con *lm()*. En los dos modelos el p-valor de la pendiente es menor que $2 \cdot 10^{-16}$, prácticamente 0, por lo que el tiempo es significativo en ambos.
+
+> Para los gráficos repito los diagramas de dispersión y añado la recta con *abline()*, que dibuja una línea recta sobre un gráfico ya hecho. Si le paso el modelo, toma de él la ordenada en el origen y la pendiente; con *col* elijo el color y con *lwd* el grosor. Como ahora tengo dos elementos, dibujo los puntos en azul y la recta en rojo. En la leyenda añado *lty*, el tipo de línea (1 es continua), y pongo *NA* donde un elemento no tiene punto o no tiene línea.
+
+```{r 2a_grafico_D1}
+plot(t, D1, col = "blue", pch = 19,
+     main = "D1 y su recta de regresión",
+     xlab = "t (días desde el lanzamiento)",
+     ylab = "D1 (número de descargas)")
+abline(modelo_D1, col = "red", lwd = 2)
+legend("topleft", legend = c("D1: descargas diarias", "Recta de regresión"),
+       col = c("blue", "red"), pch = c(19, NA), lty = c(NA, 1), lwd = c(NA, 2))
+```
+
+> Veo que la recta **no sigue la forma de los datos**. Hasta el día 18 los puntos quedan por encima de la recta, entre los días 19 y 58 quedan por debajo, y desde el día 62 vuelven a quedar por encima y se alejan cada vez más. Una recta no puede doblarse, así que se queda a medio camino: estima demasiadas descargas en la parte central y muy pocas al final. Además, durante los primeros 16 días la recta está por debajo de 0, es decir, estima un número negativo de descargas, algo imposible.
+
+```{r 2a_grafico_D2}
+plot(t, D2, col = "blue", pch = 19,
+     main = "D2 y su recta de regresión",
+     xlab = "t (días desde el lanzamiento)",
+     ylab = "D2 = ln(D1)")
+abline(modelo_D2, col = "red", lwd = 2)
+legend("topleft", legend = c("D2 = ln(D1)", "Recta de regresión"),
+       col = c("blue", "red"), pch = c(19, NA), lty = c(NA, 1), lwd = c(NA, 2))
+```
+
+> En este caso la recta atraviesa la nube de puntos **de principio a fin**. Los puntos se reparten a los dos lados y muy cerca de ella, sin un tramo largo en el que queden todos por encima o todos por debajo. Lo que más se separa es un pequeño grupo alrededor del día 50, que queda algo por encima.
+
+
+b) (5%) Para el caso de $D1$, ¿cuál será el residuo cuando $t=70$? Dad la fórmula del residuo y su valor usando los coeficientes de la recta de regresión.
+
+> El residuo es la diferencia entre el valor observado y el valor estimado por la recta (*Regresión lineal simple*, Sesión 1, pág. 10):
+> $$e_i = y_i - \hat{y}_i = y_i - (a + b\,x_i)$$
+
+> Extraigo el valor observado con *D1[t == 70]*, que selecciona el elemento de $D1$ del día 70, calculo el estimado con los coeficientes de la recta y los resto. Para comprobarlo utilizo *residuals()*, que recibe el modelo y devuelve los residuos de todas las observaciones; me quedo con el del día 70. Con *unname()* solo quito la etiqueta con el número de fila que R le pone al valor.
+
+```{r 2b}
+# valor observado de D1 cuando t = 70
+y_70 = D1[t == 70]
+y_70
+
+# valor estimado por la recta de regresión
+y_est_70 = a1 + b1 * 70
+y_est_70
+
+# residuo = observado - estimado
+residuo_70 = y_70 - y_est_70
+residuo_70
+
+# comparo con el residuo calculado por R
+unname(residuals(modelo_D1)[t == 70])
+```
+
+> Sustituyendo en la fórmula:
+> $$e_{70} = 1940 - (-329.519 + 19.841 \cdot 70) = 1940 - 1059.36 = 880.64$$
+>
+> El residuo es de **880.64 descargas** y coincide con el que calcula R. Es positivo, por lo que la recta se queda corta: estima 1059 descargas cuando en realidad hubo 1940, poco más de la mitad. Es el residuo más grande de todo el modelo (coincide con el máximo que aparece en el *summary()*), y en el gráfico anterior corresponde a la distancia vertical entre el último punto y la recta.
+
+
+c) (5%) Dad el valor del coeficiente de determinación de cada una de las variables $D1$ y $D2$. Interpretad el resultado e indicad la sesión y la página de los apuntes donde se trata este tema.
+
+> El coeficiente de determinación es la proporción de la varianza de la variable explicada que queda explicada por la recta de regresión. Lo he encontrado en *Regresión lineal simple*, **Sesión 2**, apartado 2 "El coeficiente de determinación, $R^2$", **págs. 23 a 26** (la definición está en la pág. 23 y la fórmula en la pág. 25):
+> $$R^2 = \frac{SCR}{SCT} = 1 - \frac{SCE}{SCT}$$
+> donde $SCT$ es la suma de cuadrados total, $SCR$ la explicada por la regresión y $SCE$ la de los residuos.
+
+> El *summary()* de un modelo guarda este valor en el elemento *r.squared*, que extraigo con el símbolo *\$*. Para $D1$ lo compruebo también con la fórmula: sumo con *sum()* los residuos al cuadrado ($SCE$) y las diferencias respecto a la media al cuadrado ($SCT$).
+
+```{r 2c}
+# coeficientes de determinación
+R2_D1 = summary(modelo_D1)$r.squared
+R2_D2 = summary(modelo_D2)$r.squared
+R2_D1
+R2_D2
+
+# comprobación con la fórmula: 1 - SCE / SCT
+1 - sum(residuals(modelo_D1)^2) / sum((D1 - mean(D1))^2)
+```
+
+> - Para $D1$ obtengo $R^2 = 0.7320$: la recta explica el 73.2% de la varianza de las descargas y deja sin explicar el 26.8%.
+> - Para $D2$ obtengo $R^2 = 0.9940$: la recta explica el 99.4% de la varianza del logaritmo de las descargas y solo deja sin explicar el 0.6%.
+>
+> El $R^2$ está siempre entre 0 y 1, y cuanto más cerca está de 1, mejor es el ajuste (pág. 25). Por eso considero que el ajuste de $D2$ es casi perfecto. El de $D1$ no es bajo, pero eso no significa que la relación sea lineal: en el gráfico he visto que los puntos siguen una curva.
+
+\newpage
+
+
+# Pregunta 3 (30%). También con vídeo. Instrucciones al final del documento.
+
+En esta pregunta se trata de argumentar cuál es la más adecuada de las dos variables consideradas hasta ahora. Concretamente, tanto el PDF como el vídeo deben contener:
+
+a) (10%) Indicad con cuál de las dos variables, $D1$ o $D2$, el ajuste lineal en función de $t$ resulta más adecuado. Tanto en el vídeo como en el PDF deberéis incluir los gráficos y los resultados de los modelos relevantes que respalden vuestra respuesta.
+
+> El ajuste lineal me parece más adecuado con **$D2$**. Para justificarlo comparo el $R^2$ de los dos modelos, las rectas y los residuos. Sobre los residuos, en *Regresión lineal simple*, Sesión 2, apartado 5, págs. 30 a 33, se explica que si el modelo lineal se ajusta bien, la nube de puntos $(\hat{y}_i, e_i)$ **no debe mostrar ningún tipo de estructura**.
+
+> Reúno los resultados en una tabla con *data.frame()*, donde cada atributo es una columna. Para los gráficos utilizo:
+>
+> - *par(mfrow = c(2, 2))*, que divide la ventana en 2 filas y 2 columnas para ver los cuatro gráficos juntos (al final vuelvo a dejarla en 1 y 1);
+> - *fitted()*, que recibe el modelo y devuelve los valores estimados $\hat{y}_i$; los pongo en el eje horizontal y los residuos, que obtengo con *residuals()*, en el vertical;
+> - *abline(h = 0, lty = 2)*, donde *h* es la altura de una línea horizontal y *lty = 2* la hace discontinua. Me sirve para marcar el residuo 0.
+
+```{r 3a, fig.height=7}
+# resumen de los dos modelos
+comparacion = data.frame(
+  Modelo = c("D1 ~ t", "D2 ~ t"),
+  a = c(a1, a2),
+  b = c(b1, b2),
+  R2 = c(R2_D1, R2_D2)
+)
+comparacion
+
+par(mfrow = c(2, 2))
+
+# rectas de regresión
+plot(t, D1, col = "blue", pch = 19, main = "D1 en función de t",
+     xlab = "t (días)", ylab = "D1")
+abline(modelo_D1, col = "red", lwd = 2)
+
+plot(t, D2, col = "blue", pch = 19, main = "D2 en función de t",
+     xlab = "t (días)", ylab = "D2 = ln(D1)")
+abline(modelo_D2, col = "red", lwd = 2)
+
+# residuos frente a valores estimados
+plot(fitted(modelo_D1), residuals(modelo_D1), pch = 19,
+     main = "Residuos de D1", xlab = "Valores estimados", ylab = "Residuos")
+abline(h = 0, lty = 2)
+
+plot(fitted(modelo_D2), residuals(modelo_D2), pch = 19,
+     main = "Residuos de D2", xlab = "Valores estimados", ylab = "Residuos")
+abline(h = 0, lty = 2)
+
+par(mfrow = c(1, 1))
+```
+
+> En los dos gráficos de arriba vuelvo a ver que los puntos de $D1$ forman una curva que se separa de la recta, mientras que los de $D2$ la siguen de cerca.
+>
+> En los de abajo la diferencia es todavía más clara. Los residuos de $D1$ dibujan una **"U"**: empiezan en unas 320 descargas, bajan de forma casi perfecta hasta cerca de -300 y vuelven a subir hasta 881. Si conozco el valor estimado puedo adivinar si el residuo será positivo o negativo, y eso significa que queda una estructura que la recta no ha recogido. En cambio, los residuos de $D2$ forman una nube **sin una forma clara** alrededor de la línea de 0: hay positivos y negativos mezclados, y 65 de los 70 están entre -0.2 y 0.2. El más grande (0.36) corresponde al día 50.
+>
+> Como resultado, elijo $D2$ porque su $R^2$ es mayor (0.9940 frente a 0.7320), porque sus puntos siguen la recta y porque sus residuos no muestran una estructura clara. Tengo en cuenta que los dos $R^2$ están calculados en escalas distintas (descargas y logaritmo de las descargas), así que no me baso solo en ellos: el argumento que más me convence es el de los residuos.
+
+b) (10%) La ecuación de la recta de regresión de la variable seleccionada en el apartado anterior (en la forma $DX=a+bt$) y la interpretación de sus dos parámetros $a$ y $b$.
+
+> La recta de regresión de la variable que he seleccionado es:
+> $$\widehat{D2} = 2.3117 + 0.0751\,t$$
+
+> Para interpretar los parámetros sigo *Regresión lineal simple*, Sesión 1, apartado 5, pág. 10. Como $D2$ es un logaritmo, sus valores no son fáciles de entender directamente. Por eso aplico a los dos coeficientes la función *exp()*, que calcula $e^x$ y es la inversa de *log()*, para poder interpretarlos en número de descargas.
+
+```{r 3b}
+# coeficientes de la recta de D2
+a2
+b2
+
+# deshago el logaritmo para interpretarlos en descargas
+exp(a2)
+exp(b2)
+
+# crecimiento diario en porcentaje
+(exp(b2) - 1) * 100
+```
+
+> - La **ordenada en el origen**, $a = 2.3117$, es el valor estimado de $D2$ cuando $t = 0$, es decir, en el momento del lanzamiento. En descargas equivale a $e^a = 10.09$, unas 10 descargas diarias al inicio. Creo que tiene sentido interpretarla porque $t = 0$ es un valor posible y tengo observaciones muy cercanas (desde $t = 1$, con 10 descargas reales).
+> - La **pendiente**, $b = 0.0751$, es lo que aumenta $D2$ por cada día que pasa. En descargas significa que cada día se multiplican por $e^b = 1.078$, es decir, crecen aproximadamente un **7.8% diario**. Como es positiva, las descargas aumentan con el tiempo.
+
+c) (10%) A partir de los resultados anteriores, ¿cuál sería la fórmula que permite calcular el número de descargas de la aplicación un cierto día $t$? Según esta fórmula, ¿cuántas descargas habría el día $t=70$?
+
+> Como $D2 = \ln(D1)$, para volver a las descargas aplico la exponencial en los dos lados, igual que en el ejemplo del virus informático de *Regresión lineal simple*, Sesión 1, pág. 14:
+> $$\ln(\widehat{D1}) = a + b\,t \quad \Rightarrow \quad \widehat{D1} = e^{a + b\,t} = e^{a} \cdot (e^{b})^{t}$$
+
+> Calculo el valor para $t = 70$ con la fórmula y lo compruebo con *predict()*, que estima la variable explicada para valores nuevos. Sus atributos son el modelo y *newdata*, una tabla con los valores de $t$ para los que quiero la estimación. Como me devuelve $D2$, le aplico *exp()*.
+>
+> Para dibujar el modelo sobre los datos originales utilizo *curve()*, que representa una expresión escrita en función de *x*. Con *add = TRUE* la añade al gráfico que ya tengo en vez de crear uno nuevo.
+
+```{r 3c}
+# descargas estimadas el día 70 con la fórmula
+D1_est_70 = exp(a2 + b2 * 70)
+D1_est_70
+
+# comprobación con predict()
+exp(predict(modelo_D2, newdata = data.frame(t = 70)))
+
+# valor observado y diferencia con la estimación
+y_70
+y_70 - D1_est_70
+
+# curva exponencial sobre los datos originales
+plot(t, D1, col = "blue", pch = 19,
+     main = "Descargas diarias y modelo exponencial",
+     xlab = "t (días desde el lanzamiento)",
+     ylab = "D1 (número de descargas)")
+curve(exp(a2 + b2 * x), add = TRUE, col = "red", lwd = 2)
+legend("topleft", legend = c("D1: descargas diarias", "Modelo exponencial"),
+       col = c("blue", "red"), pch = c(19, NA), lty = c(NA, 1), lwd = c(NA, 2))
+```
+
+> La fórmula que permite calcular las descargas de un día $t$ es:
+> $$\widehat{D1} = e^{2.3117 + 0.0751\,t} = 10.09 \cdot 1.078^{\,t}$$
+>
+> Para $t = 70$ estimo **1937 descargas** (1936.73 sin redondear, usando los coeficientes con todos sus decimales). El valor observado ese día es 1940, así que me equivoco en solo 3.3 descargas, frente a las 880.6 de la recta de $D1$ (apartado 2b).
+>
+> En el gráfico veo que la curva roja sí se dobla con los datos: hasta el día 40 casi coincide con los puntos (se separa menos de 20 descargas) y después acompaña la subida hasta el día 70. A partir del día 50 los puntos se alejan más de la curva, unas veces por encima y otras por debajo; por ejemplo, el día 69 hubo unas 270 descargas menos de las estimadas. Por eso el acierto del día 70 no significa que el modelo sea igual de exacto todos los días.
+>
+> Esta fórmula me sirve para los días de la muestra (de 1 a 70). Usarla para días muy posteriores sería una extrapolación (*Regresión lineal simple*, Sesión 1, apartado 7, pág. 12), y hay que tener cuidado porque las descargas no pueden crecer un 7.8% diario para siempre.
+
+\newpage
+
+
+# Pregunta 4 (15%)
+
+Realizad un test ANOVA con un nivel de significación del 5% para ver si existen diferencias significativas entre las medias del número de descargas diarias $D1$ según la plataforma mayoritaria de descarga. Debéis:
+
+a) (5%) Formular las hipótesis nula y alternativa.
+
+> Llamo $\mu_A$, $\mu_I$ y $\mu_H$ a las medias poblacionales de $D1$ los días en que la plataforma mayoritaria es Android, iOS y HarmonyOS. Siguiendo *El análisis de la varianza (ANOVA)*, Sesión 1, apartado 5, pág. 11, planteo:
+>
+>Hipótesis nula: $H_0: \mu_A = \mu_I = \mu_H$ (todas las medias son iguales)
+>
+>Hipótesis alternativa: $H_1:$ no todas las medias son iguales
+>
+>Nivel de significación: $\alpha = 0.05$
+>
+> Con la hipótesis alternativa no afirmo que las tres medias sean distintas entre sí, sino que al menos una es diferente de las otras.
+
+b) (10%) Realizar el análisis ANOVA con las instrucciones propias de R y explicar las conclusiones.
+
+> El estadístico de contraste compara la variación **entre** las muestras con la variación **dentro** de las muestras (*El análisis de la varianza (ANOVA)*, Sesión 1, págs. 10 a 12):
+> $$f = \frac{MCE}{MCD} = \frac{SCE/(k-1)}{SCD/(n-k)}$$
+> que bajo $H_0$ sigue una $F$ de Snedecor con $k-1$ y $n-k$ grados de libertad. Aquí tengo $k = 3$ plataformas y $n = 70$ días, es decir, 2 y 67 grados de libertad. Rechazo $H_0$ si el p-valor es menor o igual que $\alpha$.
+
+> Las funciones que utilizo son:
+>
+> - *factor()*, que convierte el texto de la plataforma en una variable categórica, y *levels()*, que devuelve sus categorías;
+> - *tapply()*, que aplica una función a cada grupo por separado. Sus atributos son los datos, la variable que define los grupos y la función (*length*, *mean*, *median* o *sd*). Con *as.vector()* dejo el resultado como un vector simple para ponerlo en la tabla;
+> - *boxplot()*, que dibuja un diagrama de caja por grupo. Usa el mismo tipo de fórmula que *lm()*: *D1 ~ plataforma*;
+> - *aov()*, que realiza el análisis de la varianza con esa misma fórmula. Con *summary()* veo la tabla del ANOVA, y con *[[1]]* accedo a ella para extraer el estadístico (columna *F value*) y el p-valor (columna *Pr(>F)*);
+> - *qf()*, que devuelve el cuantil de la distribución $F$. Le indico la probabilidad acumulada (0.95) y los grados de libertad del numerador (*df1*) y del denominador (*df2*).
+
+```{r 4b}
+plataforma = factor(Data_PAC6$Plataforma)
+
+# resumen de cada grupo
+resumen = data.frame(
+  n = as.vector(tapply(D1, plataforma, length)),
+  Media = as.vector(tapply(D1, plataforma, mean)),
+  Mediana = as.vector(tapply(D1, plataforma, median)),
+  Desv_tipica = as.vector(tapply(D1, plataforma, sd)),
+  row.names = levels(plataforma)
+)
+resumen
+
+# diagrama de caja de las descargas por plataforma
+boxplot(D1 ~ plataforma,
+        main = "Descargas diarias según la plataforma mayoritaria",
+        xlab = "Plataforma", ylab = "D1 (número de descargas)")
+
+# análisis de la varianza
+anova_D1 = aov(D1 ~ plataforma)
+summary(anova_D1)
+
+# extraigo el estadístico y el p-valor
+f_anova = summary(anova_D1)[[1]][["F value"]][1]
+p_anova = summary(anova_D1)[[1]][["Pr(>F)"]][1]
+f_anova
+p_anova
+
+# valor crítico para alfa = 0.05
+f_crit = qf(0.95, df1 = 2, df2 = 67)
+f_crit
+```
+
+> En el diagrama, la línea gruesa de cada caja es la mediana y la caja contiene el 50% central de los días. Veo que HarmonyOS tiene la mediana más alta (313 descargas, frente a 161 de iOS y 106.5 de Android) y también la caja más grande. Pero las tres cajas **se solapan mucho**: las tres comparten el tramo entre unas 56 y 440 descargas. En las tres, la parte de arriba es más larga que la de abajo y la media es mayor que la mediana, señal de una distribución **asimétrica**: hay muchos días con pocas descargas y unos pocos con muchísimas. Los puntos sueltos de Android (1524 y 1645) y de iOS (1413) son valores atípicos dentro de su grupo, que corresponden a días del final del periodo.
+>
+> El ANOVA confirma esta impresión. El estadístico vale $f = 1.85$, menor que el valor crítico 3.134, y el p-valor es 0.1651, mayor que 0.05. Por tanto, **no rechazo $H_0$**: no tengo evidencia suficiente, al nivel del 5%, para afirmar que la media de descargas diarias sea distinta según la plataforma mayoritaria.
+>
+> En la muestra HarmonyOS tiene una media más alta (547.5, frente a 329.9 de Android y 282.9 de iOS), pero las desviaciones típicas (entre 339 y 590) son mayores que las propias medias. Con tanta variación dentro de cada grupo, esa diferencia se puede explicar por el azar del muestreo. De todas formas, no rechazar $H_0$ no demuestra que las medias sean iguales.
+
+> El ANOVA supone que las muestras son independientes, las poblaciones normales y las varianzas iguales (*El análisis de la varianza (ANOVA)*, Sesión 1, apartado 4, pág. 10), así que quiero comprobar si se cumple. Utilizo tres contrastes y de cada uno extraigo el p-valor con *\$p.value*:
+>
+> - *shapiro.test()*, que recibe un vector y contrasta si procede de una distribución normal. Se lo aplico a los residuos del ANOVA;
+> - *bartlett.test()*, que recibe la misma fórmula que *aov()* y contrasta si las varianzas de los grupos son iguales;
+> - *kruskal.test()*, con la misma fórmula, que compara los grupos usando el orden de los datos y no necesita que sean normales. Me sirve como alternativa al ANOVA.
+
+```{r 4b_condiciones}
+# normalidad de los residuos (H0: son normales)
+p_shapiro = shapiro.test(residuals(anova_D1))$p.value
+p_shapiro
+
+# igualdad de varianzas (H0: son iguales)
+p_bartlett = bartlett.test(D1 ~ plataforma)$p.value
+p_bartlett
+
+# alternativa que no necesita normalidad (H0: no hay diferencias entre grupos)
+p_kruskal = kruskal.test(D1 ~ plataforma)$p.value
+p_kruskal
+```
+
+> En el test de Bartlett el p-valor es 0.0622, mayor que 0.05 (aunque por poco), por lo que puedo asumir varianzas iguales. En cambio, en el de Shapiro es $2.57 \cdot 10^{-7}$, mucho menor que 0.05: los residuos **no son normales**, como ya hacía pensar la asimetría de las cajas. Es lógico, porque $D1$ crece de forma exponencial, y además los días no son del todo independientes entre sí. Por eso tomo el resultado del ANOVA con cautela.
+>
+> En síntesis, con el ANOVA no detecto diferencias entre plataformas, y el test de Kruskal-Wallis, que no necesita normalidad, me lleva a la misma decisión (p-valor 0.3334, mayor que 0.05).
+
+\newpage
+
+
+# Pregunta 5 (15 %)
+
+Realizad ahora un análisis de regresión lineal múltiple entre la variable $P$ (número de peticiones de soporte) como dependiente y las variables $D1$ y $t$ como independientes. ¿Se explica mejor la variabilidad de la variable $P$ con este modelo de regresión múltiple que con el modelo de regresión lineal simple de $P$ en función solo de $t$? ¿Por qué? Comparad los dos modelos teniendo en cuenta el $R^2$, el $R^2$ ajustado y la significación de los coeficientes.
+
+> Planteo el modelo de regresión múltiple $P = \beta_0 + \beta_1 D1 + \beta_2 t + e$ y lo comparo con el simple, $P = \beta_0 + \beta_1 t + e$. Los dos los calculo con *lm()*; en el múltiple separo las variables independientes con el signo *+* dentro de la fórmula.
+>
+> Del *summary()* de cada modelo extraigo el $R^2$ (*r.squared*), el $R^2$ ajustado (*adj.r.squared*) y la tabla de coeficientes (*coefficients*), de la que selecciono la columna de los p-valores. Con *print()* y el atributo *digits = 6* muestro la tabla con más cifras, porque los dos $R^2$ son casi iguales. Por último, calculo con *cor()* el coeficiente de correlación entre los dos vectores que recibe, $D1$ y $t$.
+>
+> El $R^2$ nunca baja al añadir una variable, aunque esta no aporte nada. Por eso, para comparar modelos con distinto número de variables me fijo en el **$R^2$ ajustado**, que penaliza cada variable añadida:
+> $$R^2_{aj} = 1 - (1 - R^2)\,\frac{n-1}{n-k-1}$$
+> donde $k$ es el número de variables independientes.
+
+```{r 5}
+P = Data_PAC6$P
+
+# regresión lineal simple: P en función de t
+modelo_simple = lm(P ~ t)
+summary(modelo_simple)
+
+# regresión lineal múltiple: P en función de D1 y t
+modelo_multiple = lm(P ~ D1 + t)
+summary(modelo_multiple)
+
+# comparo los dos modelos
+comparacion_P = data.frame(
+  Modelo = c("P ~ t", "P ~ D1 + t"),
+  R2 = c(summary(modelo_simple)$r.squared,
+         summary(modelo_multiple)$r.squared),
+  R2_ajustado = c(summary(modelo_simple)$adj.r.squared,
+                  summary(modelo_multiple)$adj.r.squared)
+)
+print(comparacion_P, digits = 6)
+
+# p-valores de los coeficientes del modelo múltiple
+p_coef = summary(modelo_multiple)$coefficients[, "Pr(>|t|)"]
+p_coef
+
+# correlación entre las dos variables independientes
+cor_D1_t = cor(D1, t)
+cor_D1_t
+```
+
+> Obtengo estos dos modelos, primero el simple y después el múltiple:
+> $$\widehat{P} = 118.148 + 4.233\,t$$
+> $$\widehat{P} = 118.762 + 0.00186\,D1 + 4.196\,t$$
+>
+> Si los comparo, veo lo siguiente:
+>
+> - El **$R^2$** pasa de 0.90262 a 0.90265. La mejora es insignificante, y ya esperaba que no bajara (la definición de $R^2$ para la regresión múltiple está en *Regresión lineal múltiple*, Sesión 2, apartado 2, págs. 17 a 19).
+> - El **$R^2$ ajustado baja** de 0.9012 a 0.8997. Lo poco que aporta $D1$ no compensa tener una variable más.
+> - En la **significación de los coeficientes** contrasto $H_0: \beta_j = 0$ (*Regresión lineal múltiple*, Sesión 3, apartado 5, págs. 32 y 33). El p-valor de $t$ es $1.2 \cdot 10^{-19}$, por lo que es significativa. El de $D1$ es 0.8956, mucho mayor que 0.05: no rechazo $H_0$ y, por tanto, $D1$ **no es una variable explicativa** de $P$ cuando ya tengo $t$ en el modelo.
+>
+> En síntesis, el modelo múltiple **no explica mejor** la variabilidad de $P$ que el modelo simple. El motivo es que $D1$ depende de $t$ (su correlación es 0.856), de manera que me da información que ya tenía. Es el problema de la **multicolinealidad** (*Regresión lineal múltiple*, Sesión 3, apartado 7, pág. 36). Me quedo con el modelo simple, que explica prácticamente lo mismo (un 90.3%) con una variable menos: según él, las peticiones de soporte aumentan unas 4.23 por día.
+
+\newpage
+
+
+# Vídeo sobre la pregunta 3. La entrega del vídeo es obligatoria; si no se entrega o no es apto, toda la PEC se considerará no presentada y no se corregirá (PEC = D/0). Aquellos vídeos que muestren contenidos no relacionados con los contenidos solicitados se considerarán como no entregados.
+
+
+Además de resolver la PEC, será necesario presentar un vídeo explicando todos los apartados **de la pregunta 3** en el que se muestre claramente lo que se pide y **cómo se realiza el procedimiento en R** (se puede tener el código ya preparado y ejecutado antes de iniciar la grabación; no es necesario escribirlo en directo). En el vídeo se debe explicar cuál es el objetivo, qué funciones se utilizan y cómo interpretar los resultados desde el punto de vista estadístico. Se valorará tanto la correcta implementación técnica como la claridad en la explicación y la interpretación de los resultados. **La duración máxima del vídeo será de 1 minuto.**
+
+## Instrucciones para la elaboración del vídeo
+
+-  El estudiante **debe aparecer claramente visible** en el vídeo junto con la ejecución del código.
+
+- El audio y el vídeo deben ser claros y de **calidad adecuada**.
+
+- El vídeo se debe grabar con un nivel de claridad suficiente para que pueda ser comprendido por **cualquier audiencia universitaria (Level 3)**.
+
+
+## Entrega del vídeo
+- prepara un .md con el texto del vídeo en la carpeta PEC6
